@@ -244,7 +244,7 @@ export default function StylePanel({
   );
 }
 
-function PresetSwatch({ style }: { style: EditorStyle }) {
+export function PresetSwatch({ style }: { style: EditorStyle }) {
   const mode = boxMode(style);
   const stroke = mode === "classic" ? 0 : style.outline;
   return (

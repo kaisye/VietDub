@@ -285,3 +285,66 @@ export function createDraftOverrides(draft: CreateDraft) {
     },
   };
 }
+
+/** The reusable part of a draft (everything except the video itself), as a preset configuration. */
+export function draftSetupConfiguration(draft: CreateDraft) {
+  const { source, publish: _publish, ...rest } = createDraftOverrides(draft);
+  const { strategy: _strategy, ...sourceSettings } = source;
+  return { ...rest, source: sourceSettings };
+}
+
+function pick<T extends object>(current: T, incoming: unknown): T {
+  if (!incoming || typeof incoming !== "object") return current;
+  const next = { ...current };
+  for (const key of Object.keys(current) as (keyof T)[]) {
+    const value = (incoming as Record<string, unknown>)[key as string];
+    if (value !== undefined && value !== null) next[key] = value as T[keyof T];
+  }
+  return next;
+}
+
+/** Apply a saved setup to a draft, keeping the chosen video. */
+export function applySetupToDraft(draft: CreateDraft, configuration: Record<string, unknown>): CreateDraft {
+  const section = (name: string) => (configuration[name] ?? {}) as Record<string, unknown>;
+  const translation = section("translation");
+  const glossary = translation.glossary;
+  const glossaryText =
+    glossary && typeof glossary === "object"
+      ? Object.entries(glossary as Record<string, string>).map(([source, target]) => `${source} = ${target}`).join("\n")
+      : draft.translation.glossary;
+  const sourceSettings = section("source");
+  return {
+    ...draft,
+    source: {
+      ...draft.source,
+      ...pick(
+        {
+          subtitle_strategy: draft.source.subtitle_strategy,
+          ocr_region: draft.source.ocr_region,
+          download_quality: draft.source.download_quality,
+          test_clip_seconds: draft.source.test_clip_seconds,
+        },
+        sourceSettings,
+      ),
+    },
+    languages: pick(draft.languages, section("languages")),
+    voice: pick(draft.voice, section("voice")),
+    translation: { ...pick(draft.translation, { ...translation, glossary: undefined }), glossary: glossaryText },
+    subtitle: pick(draft.subtitle, section("subtitle")),
+    audio: pick(draft.audio, section("audio")),
+    workflow: pick({ ...draft.workflow, auto_review: draft.workflow.auto_review ?? "safe" }, section("workflow")),
+    output: pick({ ...draft.output, watermark: draft.output.watermark ?? true }, section("output")),
+  };
+}
+
+/** Order-independent JSON, to tell whether the draft still matches a saved setup. */
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value as object)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableStringify((value as Record<string, unknown>)[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}

@@ -25,6 +25,7 @@ import { EditorSection, WizardShell } from "../components/create/wizard-shell";
 import { useCreateDraft } from "../components/create/use-create-draft";
 import { Button } from "../components/ui/button";
 import { Field, SegmentedControl, Select, Slider, Switch, TextArea, TextField } from "../components/ui/form";
+import { SetupBar } from "../components/create/SetupBar";
 import { InlineNotice, LoadingState } from "../components/ui/feedback";
 import { VideoPreview } from "../components/ui/media";
 import type { StepItem } from "../components/ui/navigation";
@@ -32,6 +33,7 @@ import {
   clearCreateDraft,
   createDraftOverrides,
   DEFAULT_OCR_REGION,
+  hasSavedCreateDraft,
   saveCreateDraft,
   sourceDisplay,
   validateCreateStep,
@@ -50,9 +52,10 @@ import {
   voicePreviewUrl,
 } from "../api";
 import { openUrl } from "../lib/open-url";
-import { subtitlePreviewStyle, subtitleSecondaryPreviewStyle } from "../lib/subtitle-style-preview";
+import { DEFAULT_SUBTITLE_STYLE, subtitlePreviewStyle, subtitleSecondaryPreviewStyle } from "../lib/subtitle-style-preview";
+import { BUILTIN_STYLES, PresetSwatch } from "./EditorStyle";
 import { SOURCE_LANGUAGE_OPTIONS, TARGET_LANGUAGE_OPTIONS } from "../lib/translation-languages";
-import type { SubtitleStyle, SubtitleStylePreset, VoiceProfile } from "../types";
+import type { EditorStyle, SubtitleStyle, SubtitleStylePreset, VoiceProfile } from "../types";
 import { orderVoiceProfiles } from "../lib/voice-order";
 import { VOICE_PROFILES } from "../lib/voices";
 import { useT, tt } from "../i18n";
@@ -86,6 +89,9 @@ export default function NewVideoScreen({ onStarted }: { onStarted: (jobId: strin
     { id: "output", label: t.step_output_label, description: t.step_output_desc },
     { id: "review", label: t.step_review_label, description: t.step_review_desc },
   ];
+  // Read before the draft hook restores anything: a fresh draft gets the default saved setup.
+  const [freshDraft] = useState(() => !hasSavedCreateDraft("quick_video"));
+  const [setupKey, setSetupKey] = useState(0);
   const { draft, setDraft, hydrated, reset, defaultVoiceId } = useCreateDraft("quick_video");
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<DraftValidation>({});
@@ -190,6 +196,7 @@ export default function NewVideoScreen({ onStarted }: { onStarted: (jobId: strin
     setErrors({});
     setCompleted(null);
     reset();
+    setSetupKey((key) => key + 1);
   }
 
   function selectUpload(file?: File) {
@@ -305,6 +312,18 @@ export default function NewVideoScreen({ onStarted }: { onStarted: (jobId: strin
       onSaveDraft={saveNow}
       primaryLabel={primaryLabel}
     >
+      <SetupBar
+        key={setupKey}
+        draft={draft}
+        fresh={freshDraft || setupKey > 0}
+        onApply={(next) => {
+          setDraft(next);
+          setErrors({});
+          setCompleted(null);
+        }}
+        canJump={step < steps.length - 1 && !Object.keys(validateCreateStep(0, draft)).length}
+        onJumpToReview={() => setStep(steps.length - 1)}
+      />
       {saved ? (
         <div className="mb-4">
           <InlineNotice title={t.nv_draft_saved_title} tone="success">{t.nv_draft_saved_body}</InlineNotice>
@@ -1340,7 +1359,7 @@ function SubtitleStep({
   onRequestPreview: () => void;
   onReloadStyles: () => Promise<SubtitleStylePreset[]>;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const subtitle = draft.subtitle;
   const subtitlesDisabled = subtitle.style_id === "none";
   const selectedStyle = styles.find((style) => style.id === subtitle.style_id);
@@ -1974,6 +1993,28 @@ function SubtitleStep({
           ) : null}
           {!subtitlesDisabled ? (
             <>
+              <div className="grid gap-2">
+                <p className="text-sm font-bold text-[var(--text-primary)]">{t.sub_builtin_label}</p>
+                <div className="editor-presets">
+                  {BUILTIN_STYLES.map((preset) => {
+                    const active = Object.entries(preset.style).every(
+                      ([key, value]) => (effectiveStyle as Record<string, unknown>)[key] === value,
+                    );
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        className="editor-preset"
+                        style={active ? { borderColor: "var(--primary)" } : undefined}
+                        onClick={() => updateSubtitleStyle(preset.style)}
+                      >
+                        <PresetSwatch style={{ ...DEFAULT_SUBTITLE_STYLE, ...effectiveStyle, ...preset.style } as EditorStyle} />
+                        <span>{lang === "vi" ? preset.vi : preset.en}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <SegmentedControl label={t.sub_position_label} value={subtitle.position} onChange={(position) => applyPosition(position as CreateDraft["subtitle"]["position"])} options={[{ value: "top", label: t.sub_pos_top }, { value: "middle", label: t.sub_pos_middle }, { value: "bottom", label: t.sub_pos_bottom }]} />
               <div className="grid grid-cols-2 items-end gap-3">
                 <Slider

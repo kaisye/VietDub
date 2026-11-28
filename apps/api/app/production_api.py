@@ -199,6 +199,9 @@ def duplicate_preset(preset_id: str, db: Session = Depends(get_db)) -> Productio
 @router.post("/presets/{preset_id}/archive", response_model=ProductionPresetOut)
 def archive_preset(preset_id: str, db: Session = Depends(get_db)) -> ProductionPresetOut:
     preset = _require_preset(db, preset_id)
+    if preset.archived_at is None:
+        # Names are unique across archived presets too: free this one for reuse.
+        preset.name = f"{_display_text(preset.name, 140)} · archived {preset.id[:8]}"
     preset.archived_at = preset.archived_at or datetime.utcnow()
     preset.updated_at = datetime.utcnow()
     _audit(db, "production_preset", preset.id, "archived", "Production preset archived.")

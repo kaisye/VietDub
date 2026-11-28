@@ -379,6 +379,33 @@ export const scanEditorTerms = (id: string) =>
     { method: "POST" },
   );
 
+export type ProductionPreset = {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  current_version: number;
+  configuration: Record<string, unknown>;
+  updated_at: string;
+};
+
+export const listProductionPresets = () => request<ProductionPreset[]>("/presets");
+
+export const createProductionPreset = (name: string, configuration: Record<string, unknown>) =>
+  request<ProductionPreset>("/presets", {
+    method: "POST",
+    body: JSON.stringify({ name, configuration, category: "Setup", change_note: "Saved from New video" }),
+  });
+
+export const updateProductionPreset = (id: string, patch: { name?: string; configuration?: Record<string, unknown> }) =>
+  request<ProductionPreset>(`/presets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ ...patch, change_note: "Updated from New video" }),
+  });
+
+export const archiveProductionPreset = (id: string) =>
+  request<ProductionPreset>(`/presets/${encodeURIComponent(id)}/archive`, { method: "POST" });
+
 export type WatermarkSettings = {
   enabled: boolean;
   position: "top_left" | "top_right" | "bottom_left" | "bottom_right";

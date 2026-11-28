@@ -62,6 +62,14 @@ export function subtitlePreviewStyle(
   const maxWidthFraction =
     positionX < 0.45 ? 1 - positionX : positionX > 0.55 ? positionX : 1;
 
+  // Rounded panel (box_style "panel"): padding is a fraction of the font size and the
+  // radius a fraction of half the box height, as in renderer._panel_drawing.
+  const panel = normalized.box_style === "panel" && normalized.box_opacity > 0;
+  const panelPadding = panel ? clamp(normalized.box_padding ?? 0.35, 0, 1.5) * fontSizeCqw : 0;
+  const panelRadius = panel
+    ? (clamp(normalized.box_radius ?? 0.35, 0, 1) * (fontSizeCqw * 1.35 * Math.min(2, maxLines) + 2 * panelPadding)) / 2
+    : 0;
+
   return {
     left: `${positionX * 100}%`,
     top: `${positionY * 100}%`,
@@ -74,6 +82,8 @@ export function subtitlePreviewStyle(
     maxWidth: `${Math.round(maxWidthFraction * 100)}%`,
     color: normalized.text_color,
     backgroundColor: hexToRgba(normalized.box_color, normalized.box_opacity),
+    padding: panel ? `${panelPadding}cqw` : undefined,
+    borderRadius: panel ? `${panelRadius}cqw` : undefined,
     backdropFilter: normalized.box_blur > 0 ? `blur(${normalized.box_blur}px)` : undefined,
     WebkitBackdropFilter: normalized.box_blur > 0 ? `blur(${normalized.box_blur}px)` : undefined,
     fontFamily: normalized.font_name,
