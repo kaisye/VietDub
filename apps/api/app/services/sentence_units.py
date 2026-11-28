@@ -20,6 +20,9 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Sequence, TypeVar
 
+# Recognisers (Soniox on Chinese) sometimes put a sentence's closing mark at the
+# start of the next cue: "…男性的身高" + "。这是阿根廷龙…".
+_LEADING_END_RE = re.compile(r"^\s*([.!?…。！？]+[\"'”’»)\]）】」』]*)\s*")
 _SENTENCE_END_RE = re.compile(r"[.!?…。！？]+[\"'”’»)\]）】」』]*\s*$")
 _CJK_RE = re.compile(r"[぀-ヿ㐀-䶿一-鿿豈-﫿가-힯]")
 # Clause boundaries a page break may follow: a comma-like mark, or a conjunction.
@@ -112,6 +115,23 @@ def group_sentences(
         (cue for cue in cues if text(cue).strip() and end(cue) > start(cue)),
         key=start,
     )
+    if not ordered:
+        return []
+    # Give a closing mark found at the start of a cue back to the cue before it, so
+    # that sentence ends where it was said; a cue left with nothing is dropped.
+    texts = [text(cue).strip() for cue in ordered]
+    for index in range(1, len(texts)):
+        match = _LEADING_END_RE.match(texts[index])
+        if match and texts[index - 1] and not ends_sentence(texts[index - 1]):
+            texts[index - 1] += match.group(1)
+            texts[index] = texts[index][match.end():]
+    effective = {id(cue): value for cue, value in zip(ordered, texts)}
+    ordered = [cue for cue in ordered if effective[id(cue)]]
+    original_text = text
+
+    def text(cue: T) -> str:  # noqa: F811 - the cue text with its closing mark restored
+        return effective.get(id(cue), original_text(cue))
+
     if not ordered:
         return []
     pause = pause_seconds if pause_seconds is not None else _env_float(

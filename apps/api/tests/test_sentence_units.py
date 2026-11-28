@@ -150,3 +150,22 @@ def test_display_pages_follow_voice_spans(tmp_path: Path, monkeypatch) -> None:
     # The long sentence's last page is held for its voice but never covers the next sentence.
     assert cues[-2][1] == 5.0
 
+
+
+def test_a_closing_mark_at_the_start_of_the_next_cue_still_ends_the_sentence():
+    # Soniox on Chinese: "…男性的身高" / "。这" / "是阿根廷龙…" / "。这是大型客机…"
+    cues = [
+        (10.71, 14.19, "这是人类文明中一个标准成年男性的身高"),
+        (15.09, 15.29, "。这"),
+        (16.17, 20.31, "是阿根廷龙，地球历史上曾出现过的最大陆地生物"),
+        (21.15, 25.71, "。这是大型客机，可同时容纳500多人乘坐。"),
+        (25.83, 31.05, "这是哈利法塔"),
+        (31.95, 32.10, "。"),
+    ]
+    units = group_sentences(cues, start=lambda c: c[0], end=lambda c: c[1], text=lambda c: c[2])
+    assert [(u.start, u.end, u.text) for u in units] == [
+        (10.71, 14.19, "这是人类文明中一个标准成年男性的身高。"),
+        (15.09, 20.31, "这是阿根廷龙，地球历史上曾出现过的最大陆地生物。"),
+        (21.15, 25.71, "这是大型客机，可同时容纳500多人乘坐。"),
+        (25.83, 31.05, "这是哈利法塔。"),
+    ]
