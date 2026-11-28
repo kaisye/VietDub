@@ -1,5 +1,6 @@
 import { outputUrl } from "../api";
 import type { EditorSegment } from "../types";
+import { AudioContextKeeper } from "./editor/audioContextKeeper";
 import { outputLatency } from "./editor/audioDelay";
 
 const LOOKAHEAD = 8; // seconds of upcoming voice cues decoded ahead of the playhead
@@ -20,8 +21,14 @@ type Playing = { key: string; source: AudioBufferSourceNode; ctxStart: number; o
  * stutter. A GainNode also lets the preview go above 100 %.
  */
 export class DubPlayer {
-  private ctx: AudioContext | null = null;
   private gain: GainNode | null = null;
+  private keeper = new AudioContextKeeper((ctx) => {
+    // Decoded buffers belong to no context and are kept across replacements.
+    this.playing = null;
+    this.gain = ctx.createGain();
+    this.gain.gain.value = this.volume;
+    this.gain.connect(ctx.destination);
+  });
   private volume = 1;
   // Shuttle speed (J/K/L): takes play faster too, so they stay on the video's clock.
   private rate = 1;
@@ -35,13 +42,11 @@ export class DubPlayer {
 
   /** Creates/resumes the context; call from a user gesture (WebKit starts it suspended). */
   unlock(): void {
-    if (!this.ctx || this.ctx.state === "closed") {
-      this.ctx = new AudioContext();
-      this.gain = this.ctx.createGain();
-      this.gain.gain.value = this.volume;
-      this.gain.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    this.keeper.unlock();
+  }
+
+  private get ctx(): AudioContext | null {
+    return this.keeper.ctx;
   }
 
   setVolume(percent: number): void {
@@ -70,7 +75,10 @@ export class DubPlayer {
       this.stop();
       return;
     }
-    if (this.ctx.state !== "running") void this.ctx.resume();
+    if (!this.keeper.ready()) {
+      this.stop();
+      return;
+    }
     if (this.clockStalled()) {
       this.rebuild();
       return;
@@ -137,19 +145,14 @@ export class DubPlayer {
   }
 
   private rebuild(): void {
-    // Decoded buffers are tied to no context and are kept.
     this.stop();
-    const old = this.ctx;
-    this.ctx = null;
     this.lastClock = { ctx: 0, wall: 0 };
-    void old?.close().catch(() => undefined);
-    this.unlock();
+    this.keeper.rebuild();
   }
 
   dispose(): void {
     this.stop();
-    void this.ctx?.close();
-    this.ctx = null;
+    this.keeper.close();
     this.buffers.clear();
   }
 

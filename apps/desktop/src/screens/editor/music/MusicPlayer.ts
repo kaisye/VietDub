@@ -1,5 +1,6 @@
 import { outputUrl } from "../../../api";
 import type { EditorAudioClip, EditorAudioTrack } from "../../../types";
+import { AudioContextKeeper } from "../audioContextKeeper";
 import { outputLatency } from "../audioDelay";
 import { clipEnvelope, filePosition, type DuckingCache } from "./model";
 
@@ -35,7 +36,10 @@ export type MusicSyncInput = {
  * re-sync, and each clip's GainNode follows the same fade + ducking formula as the render.
  */
 export class MusicPlayer {
-  private ctx: AudioContext | null = null;
+  private keeper = new AudioContextKeeper(() => {
+    // Clips playing on the old context are gone with it; buffers are kept.
+    this.playing.clear();
+  });
   private rate = 1;
   private buffers = new Map<string, AudioBuffer | null>();
   private loading = new Map<string, Promise<void>>();
@@ -44,8 +48,11 @@ export class MusicPlayer {
   private lastClock = { ctx: 0, wall: 0 };
 
   unlock(): void {
-    if (!this.ctx || this.ctx.state === "closed") this.ctx = new AudioContext();
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    this.keeper.unlock();
+  }
+
+  private get ctx(): AudioContext | null {
+    return this.keeper.ctx;
   }
 
   setRate(rate: number): void {
@@ -63,7 +70,10 @@ export class MusicPlayer {
       this.stopAll();
       return;
     }
-    if (this.ctx.state !== "running") void this.ctx.resume();
+    if (!this.keeper.ready()) {
+      this.stopAll();
+      return;
+    }
     if (this.clockStalled()) {
       this.rebuild();
       return;
@@ -129,8 +139,7 @@ export class MusicPlayer {
 
   dispose(): void {
     this.stopAll();
-    void this.ctx?.close();
-    this.ctx = null;
+    this.keeper.close();
     this.buffers.clear();
   }
 
@@ -159,11 +168,8 @@ export class MusicPlayer {
 
   private rebuild(): void {
     this.stopAll();
-    const old = this.ctx;
-    this.ctx = null;
     this.lastClock = { ctx: 0, wall: 0 };
-    void old?.close().catch(() => undefined);
-    this.unlock();
+    this.keeper.rebuild();
   }
 
   private prefetch(input: MusicSyncInput, t: number): void {
