@@ -8,6 +8,7 @@ import {
   FolderKanban,
   LayoutDashboard,
   Scissors,
+  Send,
   Settings,
   Tv,
   Workflow,
@@ -22,6 +23,7 @@ export type View =
   | "channels"
   | "calendar"
   | "autopilot"
+  | "posting"
   | "new"
   | "history"
   | "progress"
@@ -63,6 +65,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { view: "channels", icon: Tv, label: (t) => t.nav_channels },
       { view: "calendar", icon: CalendarDays, label: (t) => t.nav_calendar },
       { view: "autopilot", icon: Workflow, label: (t) => t.nav_autopilot },
+      { view: "posting", icon: Send, label: (t) => t.nav_posting },
     ],
   },
   {

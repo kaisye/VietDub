@@ -14,7 +14,9 @@ import CalendarScreen from "./screens/Calendar";
 import TrendsScreen from "./screens/Trends";
 import AssistantScreen from "./screens/Assistant";
 import AutopilotScreen from "./screens/Autopilot";
+import PostAssistantScreen from "./screens/PostAssistant";
 import { startAutopilotRunner } from "./lib/autopilot-api";
+import { startPostScheduler } from "./lib/post-assistant";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Topbar } from "./components/layout/Topbar";
 import type { BackendState } from "./components/layout/Topbar";
@@ -52,6 +54,7 @@ const ALL_VIEWS: View[] = [
   "channels",
   "calendar",
   "autopilot",
+  "posting",
   "new",
   "history",
   "progress",
@@ -234,6 +237,8 @@ function AppInner() {
 
   // Autopilot reads its Douyin creators while the app is open (the backend cannot open webviews).
   useEffect(() => (backendReady ? startAutopilotRunner() : undefined), [backendReady]);
+  // Scheduled posts go out while the app is open, whatever screen is showing.
+  useEffect(() => startPostScheduler(), []);
 
   const backendState: BackendState = backendReady === null ? "connecting" : backendReady ? "online" : "offline";
 
@@ -258,6 +263,8 @@ function AppInner() {
         return <CalendarScreen onNavigate={navigate} />;
       case "autopilot":
         return <AutopilotScreen onOpenJob={openJob} onNavigate={navigate} />;
+      case "posting":
+        return <PostAssistantScreen />;
       case "assistant":
         return <AssistantScreen onNavigate={navigate} />;
       case "config":
