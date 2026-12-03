@@ -5,69 +5,27 @@ fails) keyword expansion falls back to the raw topic and translation is skipped.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from typing import Any
 
-from ..assistant.engine import parse_json_object
-from ..assistant.providers import ProviderError, TurnResult, build_provider
-from ..assistant.settings import load_settings, provider_configured
+from .. import llm as _core
 
 logger = logging.getLogger(__name__)
 
-
-class LLMUnavailable(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
-
-
-def llm_status() -> dict[str, Any]:
-    settings = load_settings()
-    name = settings.get("active_provider")
-    ok, reason = provider_configured(settings, name)
-    section = settings.get(name) or {}
-    return {"configured": ok, "reason": reason, "provider": name, "model": section.get("model", "")}
+# The generic helpers live in services/llm.py; these names stay here for existing callers.
+LLMUnavailable = _core.LLMUnavailable
+llm_status = _core.llm_status
+run_sync = _core.run_sync
 
 
 async def _complete(system: str, user: str) -> str:
-    """One non-streaming-style turn (we drain the provider's stream). Tests patch this."""
-    settings = load_settings()
-    name = settings.get("active_provider")
-    ok, reason = provider_configured(settings, name)
-    if not ok:
-        raise LLMUnavailable("not_configured", reason)
-    provider = build_provider(settings, name)
-    result: TurnResult | None = None
-    try:
-        async for event in provider.stream_turn(system, [{"role": "user", "content": user}], None, effort="low"):
-            if isinstance(event, TurnResult):
-                result = event
-    except ProviderError as exc:
-        raise LLMUnavailable(exc.code, exc.message) from exc
-    if result is None:
-        raise LLMUnavailable("provider_error", "Mô hình không trả lời.")
-    if result.stop_reason == "refusal":
-        raise LLMUnavailable("refusal", "Mô hình từ chối yêu cầu này.")
-    return result.text or ""
+    """Tests patch this."""
+    return await _core._complete(system, user)
 
 
 async def complete_json(system: str, user: str) -> dict[str, Any]:
-    raw = await _complete(system, user)
-    data = parse_json_object(raw)
-    if data is None:
-        raw = await _complete(system, user + "\n\nChỉ trả về đúng một đối tượng JSON hợp lệ, không thêm chữ nào khác.")
-        data = parse_json_object(raw)
-    if data is None:
-        raise LLMUnavailable("invalid_output", "Mô hình không trả về JSON hợp lệ.")
-    return data
-
-
-def run_sync(coro):
-    """Run an async helper from a worker thread (no running loop there)."""
-    return asyncio.run(coro)
+    return await _core.complete_json(system, user, complete=_complete)
 
 
 # ------------------------------------------------------------------ keyword expansion

@@ -20,11 +20,11 @@ const CAPTURE_JS: &str = include_str!("douyin_capture.js");
 const TIMEOUT: Duration = Duration::from_secs(75);
 
 #[cfg(target_os = "macos")]
-pub(crate) const USER_AGENT: Option<&str> = Some(
+const USER_AGENT: Option<&str> = Some(
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15",
 );
 #[cfg(not(target_os = "macos"))]
-pub(crate) const USER_AGENT: Option<&str> = None;
+const USER_AGENT: Option<&str> = None;
 
 fn creator_url(input: &str) -> Result<String, String> {
     let parsed = tauri::Url::parse(input.trim()).map_err(|_| "Link kênh Douyin không hợp lệ.".to_string())?;

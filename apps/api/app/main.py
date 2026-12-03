@@ -514,8 +514,6 @@ from .music_api import router as music_router  # noqa: E402
 app.include_router(music_router)
 from .autopilot_api import router as autopilot_router  # noqa: E402
 app.include_router(autopilot_router)
-from .post_assistant_api import router as post_assistant_router  # noqa: E402
-app.include_router(post_assistant_router)
 
 web_origin = os.getenv("WEB_ORIGIN", "http://localhost:3000")
 _extra_origins = [

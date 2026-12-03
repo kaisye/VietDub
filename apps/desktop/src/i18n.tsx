@@ -1125,7 +1125,6 @@ const vi = {
   // ── Content calendar (screens/Calendar.tsx, components/calendar/*) ──
   nav_calendar: "Lịch đăng bài",
   nav_autopilot: "Tự động Douyin",
-  nav_posting: "Trợ lý đăng bài",
   cal_sub: "Lên kế hoạch và theo dõi bài đăng trên mọi kênh. Đăng thủ công, sau đó đánh dấu đã đăng.",
   cal_new_post: "Tạo bài đăng",
   cal_edit_post: "Chi tiết bài đăng",
@@ -2779,7 +2778,6 @@ const en: T = {
   // ── Content calendar (screens/Calendar.tsx, components/calendar/*) ──
   nav_calendar: "Content calendar",
   nav_autopilot: "Douyin autopilot",
-  nav_posting: "Posting assistant",
   cal_sub: "Plan and track posts across every channel. Post manually, then mark it published.",
   cal_new_post: "New post",
   cal_edit_post: "Post details",

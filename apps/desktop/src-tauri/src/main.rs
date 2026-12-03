@@ -8,7 +8,6 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, RunEvent, State};
 
 mod douyin_reader;
-mod post_assistant;
 mod managed_backend;
 mod managed_tools;
 use managed_tools::{install_9router, start_9router, status_9router};
@@ -564,8 +563,6 @@ fn main() {
             douyin_reader::douyin_read_creator,
             douyin_reader::douyin_read_search,
             douyin_reader::douyin_open_window,
-            post_assistant::post_open,
-            post_assistant::post_close,
         ])
         .setup(|app| {
             let child = spawn_backend(app.handle());
