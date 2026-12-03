@@ -122,6 +122,8 @@ export type SubtitleStyle = {
   karaoke_mode?: "off" | "highlight" | "reveal";
   karaoke_color?: string;
   hard_sub_blur_enabled?: boolean;
+  /** Find the source's burned-in subtitles when the job runs and blur them there. */
+  hard_sub_blur_auto?: boolean;
   hard_sub_blur_x?: number;
   hard_sub_blur_y?: number;
   hard_sub_blur_width?: number;

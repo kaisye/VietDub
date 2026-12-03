@@ -47,6 +47,9 @@ DEFAULT_SUBTITLE_STYLE: dict[str, Any] = {
     "karaoke_mode": "off",
     "karaoke_color": "#FFE14D",
     "hard_sub_blur_enabled": False,
+    # Find the source's burned-in subtitles when the job runs and blur them there
+    # (services/subtitle_region); the worker turns it off once it has run.
+    "hard_sub_blur_auto": False,
     "hard_sub_blur_x": 0.5,
     "hard_sub_blur_y": 0.86,
     "hard_sub_blur_width": 0.72,
@@ -200,6 +203,7 @@ def normalize_subtitle_style(style: dict[str, Any] | None = None) -> dict[str, A
     merged["karaoke_mode"] = karaoke_mode if karaoke_mode in KARAOKE_MODES else "off"
     merged["karaoke_color"] = _normalize_hex_color(merged.get("karaoke_color"), DEFAULT_SUBTITLE_STYLE["karaoke_color"])
     merged["hard_sub_blur_enabled"] = bool(merged.get("hard_sub_blur_enabled"))
+    merged["hard_sub_blur_auto"] = bool(merged.get("hard_sub_blur_auto"))
     merged["hard_sub_blur_x"] = _clamp_float(
         merged.get("hard_sub_blur_x"), 0.02, 0.98, DEFAULT_SUBTITLE_STYLE["hard_sub_blur_x"]
     )

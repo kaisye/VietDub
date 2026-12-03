@@ -142,7 +142,7 @@ from .services.storage import (
     remove_job_artifacts,
     storage_usage,
 )
-from .services import editor, music_mix, publishing, terms, watermark
+from .services import editor, music_mix, publishing, subtitle_region, terms, watermark
 from .services.review import build_review_artifacts, review_status
 from .services.runtime_settings import (
     apply_runtime_secrets_to_env,
@@ -1850,6 +1850,24 @@ def detect_subtitle_style(
     source_video, _subtitle = _subtitle_preview_paths(payload.job_id, db)
     result = detect_subtitle_region(source_video)
     return SubtitleRegionDetectOut.model_validate(result)
+
+
+@app.post("/jobs/{job_id}/hardsub-region")
+def detect_hardsub_region(job_id: str, db: Session = Depends(get_db)) -> dict:
+    """Where the source video's burned-in subtitles are (for the blur layer), via OCR."""
+    job = db.get(MediaJob, job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    raw_video = editor._newest(
+        ensure_storage() / "raw-videos", f"{job_id}.*", {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
+    )
+    if raw_video is None:
+        raise HTTPException(status_code=404, detail="Chưa có video gốc của job này.")
+    try:
+        region = subtitle_region.detect_subtitle_region(raw_video, job.source_language)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"found": region is not None, "region": region}
 
 
 @app.post("/subtitle-styles/preview", response_model=SubtitleStylePreviewOut)

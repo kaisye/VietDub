@@ -2097,6 +2097,19 @@ function SubtitleStep({
                   onChange={(enabled) => updateSubtitleStyle({ box_opacity: enabled ? 1 : 0 })}
                   label={t.sub_solid_box_label}
                 />
+                <div>
+                  <p className="text-sm font-bold text-[var(--text-primary)]">{t.sub_blur_auto_label}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.sub_blur_auto_desc}</p>
+                </div>
+                <CompactToggle
+                  checked={Boolean(effectiveStyle.hard_sub_blur_auto)}
+                  onChange={(enabled) =>
+                    // The detected area replaces the hand-placed box, so the manual box is put away.
+                    updateSubtitleStyle(enabled ? { hard_sub_blur_auto: true, hard_sub_blur_enabled: false } : { hard_sub_blur_auto: false })
+                  }
+                  label={t.sub_blur_auto_label}
+                />
+                {effectiveStyle.hard_sub_blur_auto ? null : (
                 <Button
                   type="button"
                   className="col-span-2 w-full"
@@ -2117,7 +2130,8 @@ function SubtitleStep({
                 >
                   {blurEnabled ? t.sub_remove_blur : t.sub_add_blur}
                 </Button>
-                {blurEnabled ? (
+                )}
+                {blurEnabled || effectiveStyle.hard_sub_blur_auto ? (
                   <div className="col-span-2 space-y-2.5">
                     <SegmentedControl
                       label={t.sub_blur_style_label}

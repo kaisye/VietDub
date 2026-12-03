@@ -289,6 +289,12 @@ export const rerenderJobVoice = (id: string, voiceId: string) =>
 export const getEditorWorkspace = (id: string, rebuild = false) =>
   request<EditorWorkspace>(`/jobs/${id}/editor${rebuild ? "?rebuild=true" : ""}`, { cache: "no-store" });
 
+export type HardsubRegion = { x: number; y: number; width: number; height: number; frames: number; frames_with_text: number; lines: number };
+
+/** OCR a few frames of the job's source and return where its burned-in subtitles are. */
+export const detectHardsubRegion = (jobId: string) =>
+  request<{ found: boolean; region: HardsubRegion | null }>(`/jobs/${encodeURIComponent(jobId)}/hardsub-region`, { method: "POST" });
+
 export const patchEditorWorkspace = (
   id: string,
   payload: {

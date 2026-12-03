@@ -1,10 +1,11 @@
 import clsx from "clsx";
-import { AudioLines, BookA, ListVideo, Music2, Palette, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { AudioLines, BookA, ListVideo, Loader2, Music2, Palette, RefreshCw, ScanText, ShieldCheck, Sparkles } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { detectHardsubRegion } from "../../api";
 import { JobContentGenerator } from "../../components/assistant";
 import { Button, ProgressBar, SearchInput, Select, Switch } from "../../components/ui";
 import { useT } from "../../i18n";
-import type { EditorBlur, EditorIssue, EditorSegment, EditorWorkspace } from "../../types";
+import type { EditorBlur, EditorIssue, EditorSegment, EditorStyle, EditorWorkspace } from "../../types";
 import StylePanel from "../EditorStyle";
 import { PanelSection, RangeField } from "./controls";
 import { ReviewPanel } from "./ReviewPanel";
@@ -139,7 +140,7 @@ export function LeftPanel({
                 L={L}
               />
             </PanelSection>
-            <BlurSection blur={workspace.blur} onChange={editor.saveBlur} L={L} />
+            <BlurSection jobId={jobId} blur={workspace.blur} onChange={editor.saveBlur} onStyle={editor.saveStyle} L={L} />
           </>
         ) : tab === "review" ? (
           <ReviewPanel jobId={jobId} review={review} onJump={onReviewJump} onFocus={onReviewFocus} />
@@ -396,10 +397,54 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
   );
 }
 
-function BlurSection({ blur, onChange, L }: { blur: EditorBlur; onChange: (blur: Partial<EditorBlur>) => void; L: Translate }) {
+function BlurSection({
+  jobId,
+  blur,
+  onChange,
+  onStyle,
+  L,
+}: {
+  jobId: string;
+  blur: EditorBlur;
+  onChange: (blur: Partial<EditorBlur>) => void;
+  onStyle: (style: Partial<EditorStyle>) => void;
+  L: Translate;
+}) {
+  const [detecting, setDetecting] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  const detect = async () => {
+    setDetecting(true);
+    setNote(null);
+    try {
+      const result = await detectHardsubRegion(jobId);
+      if (result.found && result.region) {
+        const { x, y, width, height } = result.region;
+        onChange({ enabled: true, x, y, width, height });
+        // The new subtitles go in the middle of the blurred area, over the old ones.
+        onStyle({ position_x: x, position_y: y });
+        setNote({
+          tone: "ok",
+          text: L("Đã làm mờ phụ đề gốc và đặt phụ đề mới vào giữa vùng mờ.", "Original subtitles blurred; new subtitles centred in the blur."),
+        });
+      } else {
+        setNote({ tone: "warn", text: L("Không thấy phụ đề gốc trong video.", "No burned-in subtitles found.") });
+      }
+    } catch (e) {
+      setNote({ tone: "warn", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setDetecting(false);
+    }
+  };
   return (
     <PanelSection title={L("Làm mờ sub gốc", "Blur hard subs")}>
       <div className="grid gap-3" id="editor-blur-section">
+        <Button size="sm" variant="secondary" disabled={detecting} onClick={() => void detect()}>
+          {detecting ? <Loader2 size={14} className="animate-spin" /> : <ScanText size={14} />}
+          {detecting ? L("Đang tìm phụ đề gốc…", "Looking for subtitles…") : L("Tự phát hiện vùng phụ đề", "Detect subtitle area")}
+        </Button>
+        {note ? (
+          <p className={`text-[11.5px] leading-5 ${note.tone === "ok" ? "text-[var(--success,inherit)]" : "text-[var(--warning,inherit)]"}`}>{note.text}</p>
+        ) : null}
         <Switch checked={blur.enabled} onChange={(enabled) => onChange({ enabled })} label={L("Bật làm mờ", "Blur on")} />
         <label className="grid gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
           {L("Kiểu", "Style")}

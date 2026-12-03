@@ -14,7 +14,7 @@ from .database import SessionLocal
 from .models import MediaJob, MediaJobStatus
 from .services.audio_cues import attach_background_audio, create_audio_cue_manifest
 from .services.audio_bed import prepare_background_audio
-from .services import editor
+from .services import editor, subtitle_region
 from .services import terms as term_check
 from .services.diarization import diarize_video, load_diarization
 from .services.downloader import download_video
@@ -508,12 +508,67 @@ def _warn_if_low_resolution(job: MediaJob, raw_video_path: Path) -> None:
         _persist_job_log(job)
 
 
+def _auto_blur_hard_subtitles(
+    db: Session,
+    job: MediaJob,
+    raw_video_path: Path,
+    configuration: ProductionConfiguration | None,
+) -> ProductionConfiguration | None:
+    """``hard_sub_blur_auto``: find the source's burned-in subtitles and blur that area.
+
+    Runs once per job: the region (or "none found") is written into the job's snapshot
+    with the flag cleared, so the editor, re-renders and resumed runs reuse it.
+    """
+    if configuration is None or not job.configuration_snapshot_json:
+        return configuration
+    style = configuration.subtitle.style_snapshot or {}
+    if not style.get("hard_sub_blur_auto"):
+        return configuration
+    _set_step(db, job, MediaJobStatus.downloading, 22, "Finding burned-in subtitles to blur")
+    try:
+        region = subtitle_region.detect_subtitle_region(raw_video_path, configuration.languages.source)
+    except Exception as exc:  # noqa: BLE001 - blurring is a nicety, never fail the job for it
+        region = None
+        job.logs = append_log(job.logs, f"Auto blur: could not look for burned-in subtitles ({exc}).")
+    snapshot = parse_configuration_json(job.configuration_snapshot_json)
+    snapshot_style = snapshot.setdefault("subtitle", {}).setdefault("style_snapshot", {})
+    snapshot_style["hard_sub_blur_auto"] = False
+    if region:
+        snapshot_style.update(
+            {
+                "hard_sub_blur_enabled": True,
+                "hard_sub_blur_x": region["x"],
+                "hard_sub_blur_y": region["y"],
+                "hard_sub_blur_width": region["width"],
+                "hard_sub_blur_height": region["height"],
+                # The dubbed subtitles sit in the middle of the blurred area, over the old ones.
+                "position_x": region["x"],
+                "position_y": region["y"],
+            }
+        )
+        message = (
+            "Auto blur: burned-in subtitles found "
+            f"(centre {region['x']:.2f},{region['y']:.2f}, size {region['width']:.2f}x{region['height']:.2f}, "
+            f"text in {region['frames_with_text']}/{region['frames']} sampled frames); blurring that area "
+            "and centring the new subtitles in it."
+        )
+    else:
+        message = "Auto blur: no burned-in subtitles found; nothing blurred."
+    job.logs = append_log(job.logs, message)
+    validated = ProductionConfiguration.model_validate(snapshot)
+    job.configuration_snapshot_json = stable_json(validated.model_dump(mode="json"))
+    _persist_job_log(job)
+    db.commit()
+    return validated
+
+
 def _continue_after_download(
     db: Session,
     job: MediaJob,
     raw_video_path: Path,
     configuration: ProductionConfiguration | None = None,
 ) -> None:
+    configuration = _auto_blur_hard_subtitles(db, job, raw_video_path, configuration)
     source_language = (
         configuration.languages.source if configuration else job.source_language
     )
