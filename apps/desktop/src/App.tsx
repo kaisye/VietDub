@@ -13,6 +13,8 @@ import ChannelsScreen from "./screens/Channels";
 import CalendarScreen from "./screens/Calendar";
 import TrendsScreen from "./screens/Trends";
 import AssistantScreen from "./screens/Assistant";
+import AutopilotScreen from "./screens/Autopilot";
+import { startAutopilotRunner } from "./lib/autopilot-api";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Topbar } from "./components/layout/Topbar";
 import type { BackendState } from "./components/layout/Topbar";
@@ -49,6 +51,7 @@ const ALL_VIEWS: View[] = [
   "trends",
   "channels",
   "calendar",
+  "autopilot",
   "new",
   "history",
   "progress",
@@ -229,6 +232,9 @@ function AppInner() {
     setView("new");
   }, []);
 
+  // Autopilot reads its Douyin creators while the app is open (the backend cannot open webviews).
+  useEffect(() => (backendReady ? startAutopilotRunner() : undefined), [backendReady]);
+
   const backendState: BackendState = backendReady === null ? "connecting" : backendReady ? "online" : "offline";
 
   const renderView = () => {
@@ -250,6 +256,8 @@ function AppInner() {
         return <TrendsScreen onNavigate={navigate} />;
       case "calendar":
         return <CalendarScreen onNavigate={navigate} />;
+      case "autopilot":
+        return <AutopilotScreen onOpenJob={openJob} onNavigate={navigate} />;
       case "assistant":
         return <AssistantScreen onNavigate={navigate} />;
       case "config":

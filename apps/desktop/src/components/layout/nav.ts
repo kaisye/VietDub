@@ -10,6 +10,7 @@ import {
   Scissors,
   Settings,
   Tv,
+  Workflow,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { T } from "../../i18n";
@@ -20,6 +21,7 @@ export type View =
   | "trends"
   | "channels"
   | "calendar"
+  | "autopilot"
   | "new"
   | "history"
   | "progress"
@@ -60,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { view: "channels", icon: Tv, label: (t) => t.nav_channels },
       { view: "calendar", icon: CalendarDays, label: (t) => t.nav_calendar },
+      { view: "autopilot", icon: Workflow, label: (t) => t.nav_autopilot },
     ],
   },
   {

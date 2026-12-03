@@ -142,7 +142,7 @@ from .services.storage import (
     remove_job_artifacts,
     storage_usage,
 )
-from .services import editor, music_mix, publishing, subtitle_region, terms, watermark
+from .services import autopilot, editor, music_mix, publishing, subtitle_region, terms, watermark
 from .services.review import build_review_artifacts, review_status
 from .services.runtime_settings import (
     apply_runtime_secrets_to_env,
@@ -225,6 +225,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_schema_compatibility()
     _ensure_scheduled_post_columns()
+    _ensure_autopilot_columns()
     apply_runtime_secrets_to_env()
     with next(get_db()) as db:
         seed_database(db)
@@ -232,6 +233,7 @@ async def lifespan(app: FastAPI):
         fail_interrupted_jobs(db)
     if os.getenv("AETHER_DISABLE_AUTO_PUBLISH") != "1":
         publishing.start_publisher()
+        autopilot.start()
     yield
 
 
@@ -425,6 +427,23 @@ def _ensure_scheduled_post_columns() -> None:
                 connection.execute(text(f"ALTER TABLE scheduled_posts ADD COLUMN {name} {ddl}"))
 
 
+def _ensure_autopilot_columns() -> None:
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    added = {
+        "autopilot_sources": {"kind": "VARCHAR(16) NOT NULL DEFAULT 'creator'", "keywords": "TEXT NOT NULL DEFAULT ''"},
+        "autopilot_picks": {"topic": "VARCHAR(300) NOT NULL DEFAULT ''"},
+    }
+    for table, wanted in added.items():
+        if table not in tables:
+            continue
+        columns = {column["name"] for column in inspector.get_columns(table)}
+        for name, ddl in wanted.items():
+            if name not in columns:
+                with engine.begin() as connection:
+                    connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
+
 def _backup_sqlite_before_domain_migration() -> None:
     if engine.url.get_backend_name() != "sqlite":
         return
@@ -493,6 +512,8 @@ from .auto_review_api import router as auto_review_router  # noqa: E402
 app.include_router(auto_review_router)
 from .music_api import router as music_router  # noqa: E402
 app.include_router(music_router)
+from .autopilot_api import router as autopilot_router  # noqa: E402
+app.include_router(autopilot_router)
 
 web_origin = os.getenv("WEB_ORIGIN", "http://localhost:3000")
 _extra_origins = [

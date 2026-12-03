@@ -4,7 +4,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Enum, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -709,3 +709,77 @@ class ViralSnapshot(Base):
     collects: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     video: Mapped[ViralVideo] = relationship(back_populates="snapshots")
+
+
+# --- Autopilot (owned by app/autopilot_api.py, services/autopilot.py) --------------------
+# New tables only -> created by ``create_all``. Times are naive UTC.
+
+
+class AutopilotSource(Base):
+    """What the autopilot watches on Douyin: a creator, or world news found by search.
+
+    Its stand-out posts are dubbed and scheduled.
+    """
+
+    __tablename__ = "autopilot_sources"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    platform: Mapped[str] = mapped_column(String(16), default="douyin")
+    # creator: one creator page | world_news: video search for `keywords`, kept to world news
+    kind: Mapped[str] = mapped_column(String(16), default="creator")
+    # world_news: Douyin search queries, one per line
+    keywords: Mapped[str] = mapped_column(Text, default="")
+    url: Mapped[str] = mapped_column(String(2048), default="")
+    creator_id: Mapped[str] = mapped_column(String(255), default="", index=True)
+    avatar_url: Mapped[str] = mapped_column(String(2048), default="")
+    followers: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Saved setup (production preset) every job of this source is created from.
+    preset_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Facebook Page to post on (channels.id); NULL = only dub, do not plan posts.
+    channel_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Pick a post when its interactions are >= min_ratio x the creator's median
+    # (world_news: interactions per hour since posting vs. the median of the search).
+    min_ratio: Mapped[float] = mapped_column(Float, default=2.0)
+    max_per_day: Mapped[int] = mapped_column(Integer, default=2)
+    max_age_days: Mapped[int] = mapped_column(Integer, default=30)
+    min_duration: Mapped[int] = mapped_column(Integer, default=15)
+    max_duration: Mapped[int] = mapped_column(Integer, default=600)
+    # False: posts wait in the calendar as drafts for approval. True: scheduled + auto-published.
+    auto_publish: Mapped[bool] = mapped_column(Boolean, default=False)
+    check_every_hours: Mapped[int] = mapped_column(Integer, default=6)
+    tz_offset_minutes: Mapped[int] = mapped_column(Integer, default=420)
+    # ok | verify | missing | empty | error
+    last_status: Mapped[str] = mapped_column(String(16), default="")
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_found: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class AutopilotPick(Base):
+    """One post the autopilot chose, followed from dubbing to the calendar."""
+
+    __tablename__ = "autopilot_picks"
+    __table_args__ = (UniqueConstraint("source_id", "external_id", name="uq_autopilot_pick"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_id: Mapped[str] = mapped_column(ForeignKey("autopilot_sources.id", ondelete="CASCADE"), index=True)
+    external_id: Mapped[str] = mapped_column(String(255))
+    viral_video_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    url: Mapped[str] = mapped_column(String(2048), default="")
+    title: Mapped[str] = mapped_column(String(1000), default="")
+    thumbnail_url: Mapped[str] = mapped_column(String(2048), default="")
+    ratio: Mapped[float | None] = mapped_column(Float, nullable=True)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # world_news: the news story in a few English words, so one story is dubbed once
+    topic: Mapped[str] = mapped_column(String(300), default="")
+    media_job_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    post_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # dubbing | review (post drafted, waiting for approval) | scheduled | published | failed | skipped
+    state: Mapped[str] = mapped_column(String(16), default="dubbing", index=True)
+    error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
