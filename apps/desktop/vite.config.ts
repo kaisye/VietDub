@@ -26,6 +26,11 @@ export default defineConfig({
       "/colab": "http://127.0.0.1:8386",
       "/api": "http://127.0.0.1:8386",
       "/music-library": "http://127.0.0.1:8386",
+      "/presets": "http://127.0.0.1:8386",
+      "/projects": "http://127.0.0.1:8386",
+      "/configuration": "http://127.0.0.1:8386",
+      "/storage-management": "http://127.0.0.1:8386",
+      "/debug": "http://127.0.0.1:8386",
     },
   },
 });
